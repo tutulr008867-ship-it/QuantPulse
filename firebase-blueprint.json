@@ -1,0 +1,78 @@
+{
+  "entities": {
+    "Position": {
+      "title": "Portfolio Position",
+      "description": "User-tracked trading position across Forex, Metals, Energy, or Crypto",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "symbol": { "type": "string", "description": "Instrument ticker such as EUR/USD or BTC/USDT" },
+        "assetClass": { "type": "string", "enum": ["FOREX", "METAL", "ENERGY", "CRYPTO"] },
+        "side": { "type": "string", "enum": ["LONG", "SHORT"] },
+        "status": { "type": "string", "enum": ["OPEN", "CLOSED"] },
+        "quantity": { "type": "number", "description": "Position units or lot quantity" },
+        "entryPrice": { "type": "number", "description": "Entry execution price" },
+        "stopLoss": { "type": "number", "description": "Optional stop-loss price" },
+        "takeProfit": { "type": "number", "description": "Optional take-profit price" },
+        "exitPrice": { "type": "number", "description": "Closing price when CLOSED" },
+        "realizedPnl": { "type": "number", "description": "Realized PnL in USD when CLOSED" },
+        "notes": { "type": "string", "description": "Optional setup notes" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "symbol", "assetClass", "side", "status", "quantity", "entryPrice", "createdAt", "updatedAt"]
+    },
+    "AlertRule": {
+      "title": "Price & SMC Alert Rule",
+      "description": "Real-time price threshold or Smart Money Concepts alert rule",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "symbol": { "type": "string", "description": "Instrument ticker" },
+        "assetClass": { "type": "string", "enum": ["FOREX", "METAL", "ENERGY", "CRYPTO"] },
+        "alertType": {
+          "type": "string",
+          "enum": ["PRICE_ABOVE", "PRICE_BELOW", "SMC_BOS", "SMC_CHOCH", "SMC_SWEEP", "SMC_FVG", "ZONE_DISCOUNT", "ZONE_PREMIUM"]
+        },
+        "timeframe": { "type": "string", "enum": ["1m", "5m", "15m", "1H", "4H", "1D", "1W"] },
+        "targetPrice": { "type": "number", "description": "Price threshold (0 for structural alerts)" },
+        "enabled": { "type": "boolean" },
+        "triggered": { "type": "boolean" },
+        "triggerCount": { "type": "integer" },
+        "lastMessage": { "type": "string", "description": "Last triggered alert summary" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "symbol", "assetClass", "alertType", "timeframe", "targetPrice", "enabled", "triggered", "triggerCount", "createdAt", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "Dashboard & Theme Preferences",
+      "description": "Customizable dashboard widget order, visibility, theme mode, and pinned markets",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "themeMode": { "type": "string", "enum": ["SYSTEM", "DARK", "LIGHT"] },
+        "widgetOrder": { "type": "array", "description": "Ordered widget keys" },
+        "hiddenWidgets": { "type": "array", "description": "Hidden widget keys" },
+        "pinnedSymbols": { "type": "array", "description": "Pinned watchlist symbols" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "themeMode", "widgetOrder", "hiddenWidgets", "pinnedSymbols", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/positions/{positionId}": {
+      "schema": { "$ref": "#/entities/Position" },
+      "description": "User portfolio positions and closed trade logs"
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/AlertRule" },
+      "description": "User real-time price and SMC technical alert rules"
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "User customizable dashboard widget layout and theme settings"
+    }
+  }
+}

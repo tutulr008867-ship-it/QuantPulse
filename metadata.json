@@ -1,0 +1,6 @@
+{
+  "name": "QuantPulse",
+  "description": "Real-time multi-market trading dashboard for Forex, Metals, Energy, and Crypto featuring Smart Money Concepts (FVG, Liquidity Sweeps, BOS/CHoCH, Premium & Discount zones), technical trade signals, news feeds, alerts, and portfolio tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

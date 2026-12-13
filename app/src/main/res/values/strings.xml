@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">QuantPulse</string>
+    <string name="tagline_institutional">TRADE SMARTER • LIVE BETTER</string>
+    <string name="splash_markets_subtitle">Forex • Metals • Energy • Crypto</string>
+    <string name="splash_loading">Loading Live Markets…</string>
+    <string name="nav_markets">Markets</string>
+    <string name="nav_charts">Charts</string>
+    <string name="nav_signals">Signals</string>
+    <string name="nav_news">News</string>
+    <string name="nav_settings">Settings</string>
+    <string name="alert_channel_name">Price &amp; SMC Alerts</string>
+    <string name="alert_channel_desc">Real-time notifications for price targets, BOS/CHoCH, Liquidity Sweeps, FVG, and Premium/Discount zones.</string>
+</resources>

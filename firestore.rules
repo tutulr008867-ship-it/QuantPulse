@@ -1,0 +1,200 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidAssetClass(v) {
+      return v is string && v in ['FOREX', 'METAL', 'ENERGY', 'CRYPTO'];
+    }
+
+    function isValidTimeframe(v) {
+      return v is string && v in ['1m', '5m', '15m', '1H', '4H', '1D', '1W'];
+    }
+
+    function isValidPosition(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.symbol is string && data.symbol.size() >= 2 && data.symbol.size() <= 20 &&
+             isValidAssetClass(data.assetClass) &&
+             data.side is string && data.side in ['LONG', 'SHORT'] &&
+             data.status is string && data.status in ['OPEN', 'CLOSED'] &&
+             data.quantity is number && data.quantity > 0 && data.quantity <= 100000000 &&
+             data.entryPrice is number && data.entryPrice > 0 && data.entryPrice <= 100000000 &&
+             (!('stopLoss' in data) || (data.stopLoss is number && data.stopLoss > 0 && data.stopLoss <= 100000000)) &&
+             (!('takeProfit' in data) || (data.takeProfit is number && data.takeProfit > 0 && data.takeProfit <= 100000000)) &&
+             (!('exitPrice' in data) || (data.exitPrice is number && data.exitPrice > 0 && data.exitPrice <= 100000000)) &&
+             (!('realizedPnl' in data) || (data.realizedPnl is number && data.realizedPnl >= -1000000000 && data.realizedPnl <= 1000000000)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAlertRule(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.symbol is string && data.symbol.size() >= 2 && data.symbol.size() <= 20 &&
+             isValidAssetClass(data.assetClass) &&
+             data.alertType is string && data.alertType in [
+               'PRICE_ABOVE', 'PRICE_BELOW', 'SMC_BOS', 'SMC_CHOCH',
+               'SMC_SWEEP', 'SMC_FVG', 'ZONE_DISCOUNT', 'ZONE_PREMIUM'
+             ] &&
+             isValidTimeframe(data.timeframe) &&
+             data.targetPrice is number && data.targetPrice >= 0 && data.targetPrice <= 100000000 &&
+             data.enabled is bool &&
+             data.triggered is bool &&
+             data.triggerCount is int && data.triggerCount >= 0 && data.triggerCount <= 1000000 &&
+             (!('lastMessage' in data) || (data.lastMessage is string && data.lastMessage.size() <= 240)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStringList(listVal, maxLen) {
+      return listVal is list && listVal.size() <= maxLen &&
+             (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 40));
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.themeMode is string && data.themeMode in ['SYSTEM', 'DARK', 'LIGHT'] &&
+             isValidStringList(data.widgetOrder, 10) &&
+             isValidStringList(data.hiddenWidgets, 10) &&
+             isValidStringList(data.pinnedSymbols, 25) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/positions/{positionId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(positionId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(positionId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'symbol', 'assetClass', 'side', 'status',
+                         'quantity', 'entryPrice', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'symbol', 'assetClass', 'side', 'status',
+                         'quantity', 'entryPrice', 'stopLoss', 'takeProfit',
+                         'exitPrice', 'realizedPnl', 'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().status == 'OPEN' &&
+                       isValidPosition(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(positionId) &&
+                       isValidPosition(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().symbol == existing().symbol &&
+                       incoming().assetClass == existing().assetClass &&
+                       incoming().side == existing().side &&
+                       existing().status == 'OPEN' && (
+                         // Action 1: Edit open position risk/size parameters
+                         (incoming().status == 'OPEN' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'quantity', 'entryPrice', 'stopLoss', 'takeProfit', 'notes', 'updatedAt'
+                          ])) ||
+                         // Action 2: Close open position (terminal transition)
+                         (incoming().status == 'CLOSED' &&
+                          'exitPrice' in incoming() &&
+                          'realizedPnl' in incoming() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'status', 'exitPrice', 'realizedPnl', 'updatedAt'
+                          ]))
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(positionId);
+    }
+
+    match /users/{userId}/alerts/{alertId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(alertId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(alertId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'symbol', 'assetClass', 'alertType', 'timeframe',
+                         'targetPrice', 'enabled', 'triggered', 'triggerCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'symbol', 'assetClass', 'alertType', 'timeframe',
+                         'targetPrice', 'enabled', 'triggered', 'triggerCount',
+                         'lastMessage', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidAlertRule(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(alertId) &&
+                       isValidAlertRule(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().symbol == existing().symbol &&
+                       incoming().assetClass == existing().assetClass && (
+                         // Action 1: Toggle or re-arm / edit alert rule
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'enabled', 'triggered', 'targetPrice', 'timeframe', 'alertType', 'updatedAt'
+                         ]) ||
+                         // Action 2: Mark alert triggered by live engine
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'triggered', 'triggerCount', 'lastMessage', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(alertId);
+    }
+
+    match /users/{userId}/preferences/{prefId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(prefId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(prefId) &&
+                       prefId == 'dashboard' &&
+                       incoming().keys().hasAll([
+                         'userId', 'themeMode', 'widgetOrder', 'hiddenWidgets',
+                         'pinnedSymbols', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'themeMode', 'widgetOrder', 'hiddenWidgets',
+                         'pinnedSymbols', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPreferences(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(prefId) &&
+                       prefId == 'dashboard' &&
+                       isValidPreferences(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'themeMode', 'widgetOrder', 'hiddenWidgets', 'pinnedSymbols', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(prefId);
+    }
+  }
+}
