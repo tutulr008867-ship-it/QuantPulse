@@ -64,6 +64,7 @@ import com.example.R
 import com.example.domain.analysis.SmcTechnicalEngine
 import com.example.domain.model.AlertRule
 import com.example.domain.model.AssetClass
+import com.example.domain.model.FeedStatus
 import com.example.domain.model.MarketInstrument
 import com.example.domain.model.NewsArticle
 import com.example.domain.model.SignalDirection
@@ -73,6 +74,7 @@ import com.example.domain.model.Timeframe
 import com.example.domain.model.TradeSignal
 import com.example.ui.charts.SmcCandlestickChart
 import com.example.ui.components.GlassPanel
+import com.example.ui.components.MarketStatusPill
 import com.example.ui.components.SignalConfidencePill
 import com.example.ui.components.formatRelativeTime
 import com.example.ui.theme.MonoNumberStyle
@@ -228,14 +230,28 @@ fun MarketsTerminalScreen(
                                 .testTag("quick_ticker_${inst.symbol}")
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = tickerTitle,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = tickerTitle,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (inst.feedStatus == FeedStatus.CLOSED) {
+                                        Text(
+                                            text = "CLOSED",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = tradingColors.brandGold,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     verticalAlignment = Alignment.CenterVertically
@@ -350,20 +366,27 @@ fun MarketsTerminalScreen(
                             }
                         }
 
-                        // Confidence % Pill + Active Price Alert Banner
+                        // Confidence % Pill + Market Open/Closed Badge + Active Price Alert Banner
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (currentSignal != null) {
-                                SignalConfidencePill(
-                                    signal = currentSignal,
-                                    compact = false,
-                                    modifier = Modifier.testTag("terminal_signal_confidence")
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (currentSignal != null) {
+                                    SignalConfidencePill(
+                                        signal = currentSignal,
+                                        compact = false,
+                                        modifier = Modifier.testTag("terminal_signal_confidence")
+                                    )
+                                }
+                                MarketStatusPill(
+                                    feedStatus = selectedInst.feedStatus,
+                                    modifier = Modifier.testTag("terminal_market_status")
                                 )
-                            } else {
-                                Spacer(Modifier.width(4.dp))
                             }
 
                             Row(

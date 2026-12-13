@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.AssetClass
 import com.example.domain.model.Candle
+import com.example.domain.model.FeedStatus
 import com.example.domain.model.SignalDirection
 import com.example.domain.model.TradeSignal
 import com.example.domain.model.ZoneType
@@ -180,6 +181,30 @@ fun AssetClassBadge(assetClass: AssetClass, modifier: Modifier = Modifier) {
             color = tint,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+        )
+    }
+}
+
+@Composable
+fun MarketStatusPill(feedStatus: FeedStatus, modifier: Modifier = Modifier) {
+    val tradingColors = QuantTheme.tradingColors
+    val tint = when (feedStatus) {
+        FeedStatus.LIVE -> tradingColors.bullish
+        FeedStatus.SYNCED -> tradingColors.activeBlue
+        FeedStatus.CLOSED -> tradingColors.brandGold
+        FeedStatus.CACHED -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Surface(
+        color = tint.copy(alpha = 0.16f),
+        shape = RoundedCornerShape(50),
+        modifier = modifier.border(0.8.dp, tint.copy(alpha = 0.55f), RoundedCornerShape(50))
+    ) {
+        Text(
+            text = feedStatus.label,
+            style = MaterialTheme.typography.labelSmall,
+            color = tint,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
         )
     }
 }

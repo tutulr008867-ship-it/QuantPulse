@@ -45,9 +45,10 @@ data class Candle(
 }
 
 enum class FeedStatus(val label: String) {
-    LIVE("LIVE STREAM"),
-    SYNCED("LIVE REST"),
-    CACHED("SIMULATED STREAM")
+    LIVE("LIVE 24/7"),
+    SYNCED("OPEN"),
+    CLOSED("CLOSED"),
+    CACHED("OFFLINE")
 }
 
 data class MarketInstrument(

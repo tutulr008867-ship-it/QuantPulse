@@ -1,11 +1,13 @@
 package com.example
 
+import com.example.data.remote.isMarketSessionOpen
 import com.example.domain.analysis.SmcTechnicalEngine
 import com.example.domain.model.AssetClass
 import com.example.domain.model.Candle
 import com.example.domain.model.MarketInstrument
 import com.example.domain.model.Timeframe
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sin
@@ -58,5 +60,21 @@ class SmcEngineUnitTest {
         assertTrue(signal.reasons.isNotEmpty())
         assertTrue(analysis.indicators.latestRsi in 0.0..100.0)
         assertEquals(candles.size, analysis.indicators.obv.size)
+    }
+
+    @Test
+    fun marketSessionDetectsWeekendCloseVsCrypto24x7() {
+        // Saturday 2026-12-12 18:00 UTC -> 1797098400L
+        val saturdayUtcSec = 1_797_098_400L
+        assertFalse(isMarketSessionOpen(meta = null, assetClass = AssetClass.FOREX, nowEpochSec = saturdayUtcSec))
+        assertFalse(isMarketSessionOpen(meta = null, assetClass = AssetClass.METAL, nowEpochSec = saturdayUtcSec))
+        assertFalse(isMarketSessionOpen(meta = null, assetClass = AssetClass.ENERGY, nowEpochSec = saturdayUtcSec))
+        assertTrue(isMarketSessionOpen(meta = null, assetClass = AssetClass.CRYPTO, nowEpochSec = saturdayUtcSec))
+
+        // Wednesday 2026-12-16 14:00 UTC -> 1797429600L (active London/NY overlap)
+        val wednesdayUtcSec = 1_797_429_600L
+        assertTrue(isMarketSessionOpen(meta = null, assetClass = AssetClass.FOREX, nowEpochSec = wednesdayUtcSec))
+        assertTrue(isMarketSessionOpen(meta = null, assetClass = AssetClass.METAL, nowEpochSec = wednesdayUtcSec))
+        assertTrue(isMarketSessionOpen(meta = null, assetClass = AssetClass.ENERGY, nowEpochSec = wednesdayUtcSec))
     }
 }

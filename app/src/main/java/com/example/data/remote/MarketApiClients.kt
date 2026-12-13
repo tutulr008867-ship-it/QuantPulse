@@ -22,7 +22,9 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 import java.io.StringReader
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
 // ---- Binance Public Market Data API ----
@@ -35,6 +37,22 @@ data class BinanceTicker24hDto(
     val highPrice: String,
     val lowPrice: String,
     val volume: String,
+)
+
+@JsonClass(generateAdapter = true)
+data class BinanceStreamEnvelope(
+    val stream: String? = null,
+    val data: BinanceMiniTickerDto? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class BinanceMiniTickerDto(
+    @Json(name = "s") val symbol: String? = null,
+    @Json(name = "c") val closePrice: String? = null,
+    @Json(name = "o") val openPrice: String? = null,
+    @Json(name = "h") val highPrice: String? = null,
+    @Json(name = "l") val lowPrice: String? = null,
+    @Json(name = "v") val volume: String? = null,
 )
 
 interface BinanceApiService {
@@ -65,13 +83,29 @@ data class YahooChartResult(
 )
 
 @JsonClass(generateAdapter = true)
+data class YahooTradingPeriod(
+    val start: Long? = null,
+    val end: Long? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class YahooTradingPeriods(
+    val pre: YahooTradingPeriod? = null,
+    val regular: YahooTradingPeriod? = null,
+    val post: YahooTradingPeriod? = null
+)
+
+@JsonClass(generateAdapter = true)
 data class YahooChartMeta(
-    val regularMarketPrice: Double?,
-    val chartPreviousClose: Double?,
-    val previousClose: Double?,
-    val regularMarketDayHigh: Double?,
-    val regularMarketDayLow: Double?,
-    val regularMarketVolume: Double?
+    val regularMarketPrice: Double? = null,
+    val chartPreviousClose: Double? = null,
+    val previousClose: Double? = null,
+    val regularMarketDayHigh: Double? = null,
+    val regularMarketDayLow: Double? = null,
+    val regularMarketVolume: Double? = null,
+    val regularMarketTime: Long? = null,
+    val marketState: String? = null,
+    val currentTradingPeriod: YahooTradingPeriods? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -126,17 +160,30 @@ class MarketApiClientFactory {
     val okHttpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
+        .pingInterval(20, TimeUnit.SECONDS)
         .addInterceptor { chain ->
             val req = chain.request().newBuilder()
-                .header("User-Agent", "QuantPulseAndroid/1.0")
+                .header(
+                    "User-Agent",
+                    "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+                )
+                .header("Accept", "application/json, text/plain, */*")
                 .build()
             chain.proceed(req)
         }
         .build()
 
-    private val moshi: Moshi = Moshi.Builder()
+    val moshi: Moshi = Moshi.Builder()
         .addLast(KotlinJsonAdapterFactory())
         .build()
+
+    // Binance public market-data CDN (does not geo-block like api.binance.com)
+    val binanceVisionApi: BinanceApiService = Retrofit.Builder()
+        .baseUrl("https://data-api.binance.vision/")
+        .client(okHttpClient)
+        .addConverterFactory(MoshiConverterFactory.create(moshi))
+        .build()
+        .create(BinanceApiService::class.java)
 
     val binanceApi: BinanceApiService = Retrofit.Builder()
         .baseUrl("https://api.binance.com/")
@@ -147,6 +194,13 @@ class MarketApiClientFactory {
 
     val yahooApi: YahooFinanceApiService = Retrofit.Builder()
         .baseUrl("https://query1.finance.yahoo.com/")
+        .client(okHttpClient)
+        .addConverterFactory(MoshiConverterFactory.create(moshi))
+        .build()
+        .create(YahooFinanceApiService::class.java)
+
+    val yahooFallbackApi: YahooFinanceApiService = Retrofit.Builder()
+        .baseUrl("https://query2.finance.yahoo.com/")
         .client(okHttpClient)
         .addConverterFactory(MoshiConverterFactory.create(moshi))
         .build()
@@ -258,6 +312,44 @@ class MarketApiClientFactory {
             }
         }
     }
+}
+
+fun isMarketSessionOpen(
+    meta: YahooChartMeta?,
+    assetClass: AssetClass,
+    nowEpochSec: Long = System.currentTimeMillis() / 1000L
+): Boolean {
+    if (assetClass == AssetClass.CRYPTO) return true
+
+    // 1. Check UTC weekend / CME maintenance schedule
+    val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        timeInMillis = nowEpochSec * 1000L
+    }
+    val dayOfWeek = cal.get(Calendar.DAY_OF_WEEK)
+    val hourUtc = cal.get(Calendar.HOUR_OF_DAY)
+
+    val isWeekendClosed = when (dayOfWeek) {
+        Calendar.SATURDAY -> true
+        Calendar.FRIDAY -> hourUtc >= 22
+        Calendar.SUNDAY -> if (assetClass == AssetClass.FOREX) hourUtc < 22 else hourUtc < 23
+        else -> (assetClass == AssetClass.METAL || assetClass == AssetClass.ENERGY) && hourUtc == 22
+    }
+    if (isWeekendClosed) return false
+
+    // 2. Also verify against Yahoo's reported trading period & market state when available
+    if (meta != null) {
+        val state = meta.marketState?.uppercase(Locale.US)
+        if (state == "CLOSED" || state == "POSTPOST" || state == "PREPRE") return false
+        val regular = meta.currentTradingPeriod?.regular
+        if (regular?.start != null && regular.end != null && nowEpochSec !in regular.start..regular.end) {
+            return false
+        }
+        val lastTrade = meta.regularMarketTime
+        if (lastTrade != null && (nowEpochSec - lastTrade) > 1800L) {
+            return false
+        }
+    }
+    return true
 }
 
 fun parseYahooCandles(resp: YahooChartResponse, aggregateTo4H: Boolean = false): Pair<List<Candle>, YahooChartMeta?> {

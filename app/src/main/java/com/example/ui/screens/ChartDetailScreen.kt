@@ -55,6 +55,7 @@ import com.example.domain.model.TradeSide
 import com.example.domain.model.TradeSignal
 import com.example.ui.charts.SmcCandlestickChart
 import com.example.ui.components.AssetClassBadge
+import com.example.ui.components.MarketStatusPill
 import com.example.ui.components.PremiumDiscountMeter
 import com.example.ui.components.SignalDirectionBadge
 import com.example.ui.components.ZonePill
@@ -103,6 +104,7 @@ fun ChartDetailScreen(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AssetClassBadge(instrument.assetClass)
                             Text(instrument.symbol, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            MarketStatusPill(feedStatus = instrument.feedStatus)
                         }
                         Text(instrument.displayName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
