@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "214425189145",
+    "project_id": "quantpulse-8578f",
+    "storage_bucket": "quantpulse-8578f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:214425189145:android:d858548c71b148c9146388",
+        "android_client_info": {
+          "package_name": "com.quantpulse.markets"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAe-Kpl27adK7nN3WZ_jyWFh9f7CKxckvQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
